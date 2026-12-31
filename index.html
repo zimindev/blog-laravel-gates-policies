@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Laravel Gates and Policies: Who Is Allowed to Do What | Demo</title>
+  <link rel="icon" href="data:,">
+  <link rel="canonical" href="https://blog.zimin.dev/laravel-authorization-gates-policies-roles/">
+  <style>
+    /* demo page: background, font and form controls */
+    :root { color-scheme: dark; }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; padding: 24px; font: 1rem/1.5 system-ui, sans-serif; color: #e6edf3; background: #0d1117; }
+    a { color: #79c0ff; }
+    code { padding: 2px 6px; background: #21262d; border-radius: 5px; }
+    button { padding: 11px 20px; font: inherit; color: #fff; background: #1f6feb; border: 0; border-radius: 10px; cursor: pointer; }
+    input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea { padding: 10px 12px; font: inherit; border: 2px solid #484f58; border-radius: 10px; }
+  </style>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<label for="code">Change the code and press Run (or Ctrl+Enter)</label>
+<textarea id="code" rows="16" spellcheck="false" autocapitalize="off">&lt;?php
+use App\Models\User;
+use Illuminate\Database\Eloquent\Attributes\UsePolicy;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Gate;
+
+class PostPolicy
+{
+    public function before(User $user): ?bool
+    {
+        return $user-&gt;role === 'admin' ? true : null; // null = check further
+    }
+
+    public function update(User $user, Post $post): bool
+    {
+        return $user-&gt;id === $post-&gt;user_id;
+    }
+
+    public function delete(User $user, Post $post): bool
+    {
+        return $user-&gt;id === $post-&gt;user_id &amp;&amp; ! $post-&gt;is_published;
+    }
+}
+
+#[UsePolicy(PostPolicy::class)]
+class Post extends Model { protected $guarded = []; }
+
+$people = [
+    'Olena (author)' =&gt; (new User)-&gt;forceFill(['id' =&gt; 1, 'role' =&gt; 'user']),
+    'Max (stranger)' =&gt; (new User)-&gt;forceFill(['id' =&gt; 2, 'role' =&gt; 'user']),
+    'Ira (admin)' =&gt; (new User)-&gt;forceFill(['id' =&gt; 3, 'role' =&gt; 'admin']),
+];
+$post = new Post(['user_id' =&gt; 1, 'is_published' =&gt; true]);
+
+foreach ($people as $name =&gt; $user) {
+    echo str_pad($name, 16);
+    foreach (['update', 'delete'] as $action) {
+        echo $action, Gate::forUser($user)-&gt;allows($action, $post) ? ' ✅  ' : ' ⛔  ';
+    }
+    echo "\n";
+}</textarea>
+<button type="button" id="run">▶ Run</button>
+<span id="status" role="status">A saved result. Run downloads PHP and Laravel (8 MB)</span>
+<pre id="output" tabindex="0">
+Olena (author)  update ✅  delete ⛔  
+Max (stranger)  update ⛔  delete ⛔  
+Ira (admin)     update ✅  delete ✅  
+</pre>
+  <script src="script.js"></script>
+</body>
+</html>
